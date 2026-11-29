@@ -265,7 +265,9 @@ class MirrorService : Service() {
         try {
             addr = InetAddress.getByName(ip); sock = DatagramSocket()
             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            val p = mpm.getMediaProjection(code, data); proj = p
+            val p = mpm.getMediaProjection(code, data)
+            if (p == null) { stopSelf(); return START_NOT_STICKY }
+            proj = p
             val t = HandlerThread("mirror"); t.start(); th = t; val h = Handler(t.looper)
             p.registerCallback(object : MediaProjection.Callback() { override fun onStop() { stopSelf() } }, h)
             val dm = DisplayMetrics(); @Suppress("DEPRECATION") (getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealMetrics(dm)
