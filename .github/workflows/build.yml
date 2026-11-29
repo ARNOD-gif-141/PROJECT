@@ -49,6 +49,8 @@ jobs:
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
               <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
               <uses-permission android:name="android.permission.VIBRATE"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
               <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
               <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
           '''
@@ -57,6 +59,9 @@ jobs:
               <service android:name=".NotifService" android:label="Arno Link" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
                   <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
               </service>
+          '''
+          svc += '''
+              <service android:name=".MirrorService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
           '''
           s = s.replace('</application>', svc + '\n    </application>', 1)
           s = re.sub(r'android:label="[^"]*"', 'android:label="Arno Link"', s, count=1)
