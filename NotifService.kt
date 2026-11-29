@@ -23,7 +23,7 @@ class NotifService : NotificationListenerService() {
         val ex = n.extras
         val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
         val text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
-        val m = hashMapOf<String, Any>("pkg" to sbn.packageName, "title" to title, "text" to text, "removed" to removed)
+        val m = hashMapOf<String, Any>("pkg" to sbn.packageName, "title" to title, "text" to text, "removed" to removed, "cat" to (n.category ?: ""))
         handler.post { sink?.success(m) }
     }
 }
