@@ -77,9 +77,13 @@ class Link extends ChangeNotifier {
     notifyListeners();
   }
   Future<bool> openApp(String n) async { try { return (await native.invokeMethod('openApp', {'name': n})) == true; } catch (_) { return false; } }
+  bool _callOn = false;
   bool finding = false; Timer? _findT;
   Future<void> findStart() async { finding = true; notifyListeners(); try { await native.invokeMethod('findStart'); } catch (_) {} _findT?.cancel(); _findT = Timer(const Duration(seconds: 90), findStop); }
   Future<void> findStop() async { finding = false; _findT?.cancel(); notifyListeners(); try { await native.invokeMethod('findStop'); } catch (_) {} if (connected) send('FIND|0'); }
+  bool mirroring = false;
+  Future<void> mirrorStart() async { try { mirroring = (await native.invokeMethod('mirrorStart', {'ip': host})) == true; } catch (_) { mirroring = false; } if (mirroring) send('MVIDEO'); notifyListeners(); }
+  Future<void> mirrorStop() async { mirroring = false; try { await native.invokeMethod('mirrorStop'); } catch (_) {} if (connected) send('PAD|R|1'); notifyListeners(); }
   Future<void> openOverlaySettings() async { try { await native.invokeMethod('openOverlay'); } catch (_) {} }
   Future<String> usePhoneLocation() async {
     try {
@@ -192,7 +196,7 @@ class Link extends ChangeNotifier {
   }
 
   void _lost() {
-    connected = false; connecting = false; rx = null; tx = null; _valSub?.cancel();
+    connected = false; connecting = false; rx = null; tx = null; _valSub?.cancel(); _callOn = false;
     _setStatus(userStopped ? 'Disconnected' : 'Connection lost - reconnecting...');
     if (!userStopped) _scheduleRetry();
   }
@@ -253,10 +257,17 @@ class Link extends ChangeNotifier {
     if (ev is! Map) return;
     final pkg = (ev['pkg'] ?? '') as String, title = ((ev['title'] ?? '') as String).trim(), text = ((ev['text'] ?? '') as String).trim();
     final removed = ev['removed'] == true;
+    if ((ev['cat'] ?? '') == 'call') {   // incoming call -> caller name on the Desk Buddy
+      if (!connected) return;
+      final low = text.toLowerCase();
+      if (removed || low.contains('ongoing') || low.contains('in call')) { if (_callOn) { _callOn = false; send('CALL|0'); } }
+      else if (!_callOn) { _callOn = true; send('CALL|1|${(title.isEmpty ? 'Unknown' : title).replaceAll('|', ' ').replaceAll('\n', ' ')}'); }
+      return;
+    }
     if (skipPkgs.contains(pkg)) return;
     if (mediaPkgs.contains(pkg)) {
       if (removed) { if (musicApp == appName(pkg)) { musicTitle = ''; send('MU|2|||'); } }
-      else if (title.isNotEmpty) { musicTitle = title; musicApp = appName(pkg); _musicSend(text); }
+      else if (title.isNotEmpty) { final fresh = title != musicTitle; musicTitle = title; musicApp = appName(pkg); _musicSend(text); if (fresh && connected) send('MMUSIC'); }   // a new song / YouTube video opens music mode on the Buddy
       notifyListeners();
       return;
     }
@@ -285,7 +296,7 @@ class Link extends ChangeNotifier {
   void _musicNow() { if (musicTitle.isNotEmpty) _musicSend(''); else send('MU|2|||'); }
 }
 
-const faceNames = ['Normal','Happy','Wink','Shy','Mustache','Bored','Laser Eyes','Hypnotic','Heartbeat','Pac-Man','Space Helmet','Lava Eyes','Panda','Bunny','Owl','Fox','Frog','Penguin','Unicorn','Octopus','Bat','Spider','Pumpkin','Snowman','Dragon','Bubble Gum','Rainbow Smile','Sound Wave','Wizard','Clown','Smiley Spin','Smirk','Winking Heart','Laughing','Crying','Enraged','Mind Blown','Starry Eyed','Thinking','Yawning','Skeptic','Sweating','In Love','Determined','Boo','Silly','Cool','Ninja','Robot','Cat','Nerd','Vampire','Ghost Panic','Angel','Devil','Money Eyes','Alien','Victorious','Teasing','Exhausted','Loading','Glitch','Pixel Heart','Cyber Shield','Matrix Code','Neon Spiral','Equalizer','Radar','Battery Low','Charging','WiFi Search','Bluetooth','Terminal','Skull','Crosshair','Gamepad','Rocket','Atom','Infinity','Biohazard','Radioactive','Fire','Water Drop','Lightning','Snowflake','Sun Rays','Crescent Moon','Cloud Rain','Wind Gust','Compass','Bullseye','Sleepy','Surprised','Kiss','Dizzy','Party Hat','Pirate','Sick','Coffee','Music Notes','My Face'];
+const faceNames = ['Normal','Happy','Wink','Shy','Mustache','Bored','Laser Eyes','Hypnotic','Heartbeat','Pac-Man','Space Helmet','Lava Eyes','Panda','Bunny','Owl','Fox','Frog','Penguin','Unicorn','Octopus','Bat','Spider','Pumpkin','Snowman','Dragon','Bubble Gum','Rainbow Smile','Sound Wave','Wizard','Clown','Smiley Spin','Smirk','Winking Heart','Laughing','Crying','Enraged','Mind Blown','Starry Eyed','Thinking','Yawning','Skeptic','Sweating','In Love','Determined','Boo','Silly','Cool','Ninja','Robot','Cat','Nerd','Vampire','Ghost Panic','Angel','Devil','Money Eyes','Alien','Victorious','Teasing','Exhausted','Loading','Glitch','Pixel Heart','Cyber Shield','Matrix Code','Neon Spiral','Equalizer','Radar','Battery Low','Charging','WiFi Search','Bluetooth','Terminal','Skull','Crosshair','Gamepad','Rocket','Atom','Infinity','Biohazard','Radioactive','Fire','Water Drop','Lightning','Snowflake','Sun Rays','Crescent Moon','Cloud Rain','Wind Gust','Compass','Bullseye','Sleepy','Surprised','Kiss','Dizzy','Party Hat','Pirate','Sick','Coffee','Music Notes','Anime Sparkle','Puppy Eyes','Smug','Proud','Zen','Lovestruck','Nervous','Evil Grin','Dreamy','Wow','Cheeky','Shades Pro','Detective','Cyclops','Zombie','Retro TV','Tracker','Loading','Angry Puff','Sleepy Zzz','Robot','Ghost','Alien','Pirate','Vampire','Nerd','Dizzy','Mustache','Zombie','Money','Tongue','LOL','Sick','Fire Angry','Frozen','Party','Loading','Headphones','Pumpkin','Cowboy','Hamster','Snail','Ice Cream','Cactus','Jellyfish','Teddy','My Face','Sing','Kawaii','Sparkle','Cool Beat','Happy','UwU','Shy','Wink','Dance','Cat','Cheer','Dream','Surprised','Angry','Cry','Love','Sleepy','Smug','Mischief','Thinking'];
 
 final link = Link();
 final accent = ValueNotifier<int>(0xFF1FB5C9);
@@ -399,14 +410,21 @@ class _ControlTabState extends State<ControlTab> {
           ]),
           const Text('Tap the Desk Buddy pad 7 times (or ask Buddy AI: "find my phone") and this phone rings loudly. No password needed. Tap 7 again to stop.', style: TextStyle(fontSize: 12)),
         ]),
+        card('Video on Desk Buddy', [
+          Row(children: [
+            FilledButton.icon(onPressed: link.mirroring ? link.mirrorStop : link.mirrorStart, icon: Icon(link.mirroring ? Icons.stop : Icons.cast), label: Text(link.mirroring ? 'Stop mirroring' : 'Mirror to Buddy')),
+          ]),
+          const SizedBox(height: 6),
+          const Text('1) Put the phone and Desk Buddy on the same WiFi (set Buddy IP in Settings). 2) Press Mirror, allow screen capture. 3) Open YouTube or Shorts. Turn the phone sideways for full-screen videos. The picture is black and white 128x64, sound stays on the phone.', style: TextStyle(fontSize: 12)),
+        ]),
         card('Screens', [Wrap(children: [
           cmdBtn('Time', 'MTIME'), cmdBtn('Weather', 'MWEATHER'), cmdBtn('3-day', 'MFORECAST'), cmdBtn('Info', 'MINFO'),
-          cmdBtn('Manual', 'MMAN1'), cmdBtn('Music', 'MMUSIC'), cmdBtn('Flip a coin', 'MCOIN'), cmdBtn('Games', 'MMENU'),
-          cmdBtn('Stopwatch', 'MSW'), cmdBtn('Sleep', 'MSLEEP'),
+          cmdBtn('Menu', 'MMAIN'), cmdBtn('Music', 'MMUSIC'), cmdBtn('Flip a coin', 'MCOIN'), cmdBtn('Games', 'MMENU'),
+          cmdBtn('Anime Mode', 'MANIME'), cmdBtn('Arno Mode', 'MARNO'), cmdBtn('Stopwatch', 'MSW'), cmdBtn('Sleep', 'MSLEEP'),
         ])]),
         card('Touch pad', [
           Wrap(children: [for (final n in [1, 2, 3, 4, 5, 6, 7]) cmdBtn('$n tap${n > 1 ? 's' : ''}', 'PAD|R|$n'), cmdBtn('Hold 1s', 'PAD|R|H'), cmdBtn('Hold 3s', 'PAD|R|F'), cmdBtn('Hold 5s', 'PAD|R|L')]),
-          const Text('1 next face, 2 weather, 3 time, 4 manual, 5 music, 6 coin, 7 find my phone, hold 3s = games menu (13 games; 2 next, 1 pick, 3 quit)', style: TextStyle(fontSize: 12)),
+          const Text('1 next face, 2 weather, 3 time, 4 or 7 = menu, 5 music, 6 coin, hold 3s = games menu (18 games). In a game: hold 1s = pause (hold-games: 3s), 3 taps = quit', style: TextStyle(fontSize: 12)),
         ]),
         card('Timer and stopwatch', [
           Row(children: [
